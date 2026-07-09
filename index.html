@@ -54,6 +54,7 @@
     border: 2px solid #444;
     border-radius: 4px;
     box-shadow: 0 0 30px rgba(0,150,255,0.15), 0 0 60px rgba(0,150,255,0.05);
+    outline: none;
   }
   .controls {
     display: flex;
@@ -109,7 +110,7 @@
     </div>
   </div>
 
-  <canvas id="game" width="800" height="600"></canvas>
+  <canvas id="game" width="800" height="600" tabindex="0"></canvas>
 
   <div class="controls">
     <span>玩家1: <span class="key">W A S D</span> 移动 · <span class="key">空格</span> 射击</span>
@@ -149,8 +150,8 @@ const overlayText = document.getElementById('overlayText');
 const TILE = 40;                         // grid tile size
 const COLS = W / TILE;                   // 20
 const ROWS = H / TILE;                   // 15
-const TANK_SPEED = 2.5;
-const TANK_ROTATE_SPEED = 0.045;         // radians per frame
+const TANK_SPEED = 3;
+const TANK_ROTATE_SPEED = 0.06;         // radians per frame (~3.4°/frame, ~206°/sec)
 const BULLET_SPEED = 5;
 const BULLET_COOLDOWN = 40;              // frames between shots
 const BULLET_LIFETIME = 150;             // frames before bullet disappears
@@ -180,8 +181,26 @@ const MAP_TEMPLATE = [
 
 // --- Input state ---
 const keys = {};
-window.addEventListener('keydown', e => { keys[e.code] = true; e.preventDefault(); });
-window.addEventListener('keyup',   e => { keys[e.code] = false; e.preventDefault(); });
+const PREVENT_KEYS = new Set([
+  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', // 防止页面滚动
+  'Space',                                              // 防止页面滚动
+  'Enter', 'NumpadEnter',                              // 防止误触按钮
+]);
+
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (PREVENT_KEYS.has(e.code)) e.preventDefault();
+});
+
+window.addEventListener('keyup', e => {
+  keys[e.code] = false;
+  if (PREVENT_KEYS.has(e.code)) e.preventDefault();
+});
+
+// 窗口失焦时重置所有按键，防止"按键卡住"
+window.addEventListener('blur', () => {
+  for (const k in keys) keys[k] = false;
+});
 
 // --- Particle system for explosions ---
 let particles = [];
@@ -632,8 +651,17 @@ function gameLoop() {
 document.getElementById('restartBtn').addEventListener('click', resetGame);
 document.getElementById('overlayBtn').addEventListener('click', resetGame);
 
+// 点击画布自动聚焦，确保键盘输入生效
+canvas.addEventListener('click', () => canvas.focus());
+canvas.addEventListener('mousedown', e => { e.preventDefault(); canvas.focus(); });
+
+// 按钮点击后自动重新聚焦画布
+document.getElementById('restartBtn').addEventListener('click', () => canvas.focus());
+document.getElementById('overlayBtn').addEventListener('click', () => canvas.focus());
+
 // --- Start ---
 initGame();
+canvas.focus();  // 初始聚焦画布
 gameLoop();
 </script>
 </body>
